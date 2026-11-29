@@ -9,15 +9,16 @@
 
     const query = cw1.value.trim();
     const klucz = keyInput.value.trim();
+    if (!query) return;
 
-    fetch(
-      `https://api.restcountries.com/countries/v5?q=${encodeURIComponent(query)}`,
-      {
-        headers: {
-          Authorization: `Bearer ${klucz}`,
-        },
-      },
-    )
+    const headers = {};
+    if (klucz) {
+      headers.Authorization = `Bearer ${klucz}`;
+    }
+
+    fetch(`https://restcountries.com/v3.1/name/${encodeURIComponent(query)}`, {
+      headers,
+    })
       .then(function (response) {
         if (!response.ok) {
           answer.innerHTML = `<p>Błąd HTTP: ${response.status}</p>`;
@@ -28,7 +29,7 @@
       .then(function (data) {
         if (!data) return;
 
-        const countries = data?.data?.objects || [];
+        const countries = Array.isArray(data) ? data : [];
 
         if (countries.length === 0) {
           answer.innerHTML = "<p>Brak wyników.</p>";
@@ -43,18 +44,23 @@
                 <th>Capital</th>
                 <th>Population</th>
                 <th>Region</th>
-                <th>Subregion</th>
+                <th>Languages</th>
               </tr>
             </thead>
             <tbody>
         `;
 
         countries.forEach(function (country) {
-          const name = country.names?.common || "-";
-          const capital = country.capitals?.[0]?.name || "-";
+          const name = country.name?.common || "-";
+          const capital =
+            Array.isArray(country.capital) && country.capital.length > 0
+              ? country.capital.join(", ")
+              : "-";
           const population = country.population ?? "-";
           const region = country.region || "-";
-          const subregion = country.subregion || "-";
+          const languages = country.languages
+            ? Object.values(country.languages).join(", ") || "-"
+            : "-";
 
           html += `
             <tr>
@@ -62,7 +68,7 @@
               <td>${capital}</td>
               <td>${population}</td>
               <td>${region}</td>
-              <td>${subregion}</td>
+              <td>${languages}</td>
             </tr>
           `;
         });
@@ -73,6 +79,10 @@
         `;
 
         answer.innerHTML = html;
+      })
+      .catch(function (error) {
+        console.error(error);
+        answer.innerHTML = "<p>Błąd połączenia.</p>";
       });
   });
 })();

@@ -3,23 +3,42 @@
   const answer = document.getElementById("answer");
   const searchForm = document.getElementById("searchForm");
   const keyInput = document.getElementById("key");
-  const regionSelect = document.getElementById("regionSelect");
+
+  function getCurrenciesText(currencies) {
+    if (!currencies) return "-";
+    if (Array.isArray(currencies)) {
+      return (
+        currencies
+          .map((c) => c?.name || c?.code || "")
+          .filter(Boolean)
+          .join(", ") || "-"
+      );
+    }
+    if (typeof currencies === "object") {
+      return (
+        Object.values(currencies)
+          .map((c) => (typeof c === "string" ? c : c?.name || ""))
+          .filter(Boolean)
+          .join(", ") || "-"
+      );
+    }
+    return "-";
+  }
 
   searchForm.addEventListener("submit", function (event) {
     event.preventDefault();
 
     const query = cw1.value.trim();
     const klucz = keyInput.value.trim();
-    if (!query) return;
 
-    const headers = {};
-    if (klucz) {
-      headers.Authorization = `Bearer ${klucz}`;
-    }
-
-    fetch(`https://restcountries.com/v3.1/name/${encodeURIComponent(query)}`, {
-      headers,
-    })
+    fetch(
+      `https://api.restcountries.com/countries/v5?q=${encodeURIComponent(query)}`,
+      {
+        headers: {
+          Authorization: `Bearer ${klucz}`,
+        },
+      },
+    )
       .then(function (response) {
         if (!response.ok) {
           answer.innerHTML = `<p>Błąd HTTP: ${response.status}</p>`;
@@ -30,7 +49,7 @@
       .then(function (data) {
         if (!data) return;
 
-        const countries = Array.isArray(data) ? data : [];
+        const countries = data?.data?.objects || [];
 
         if (countries.length === 0) {
           answer.innerHTML = "<p>Brak wyników.</p>";
@@ -38,114 +57,37 @@
         }
 
         let html = `
-          <table>
+          <table id="countriesTable">
             <thead>
               <tr>
                 <th>Name</th>
                 <th>Capital</th>
                 <th>Population</th>
                 <th>Region</th>
-                <th>Languages</th>
-              </tr>
-            </thead>
-            <tbody>
-        `;
-
-        countries.forEach(function (country) {
-          const name = country.name?.common || "-";
-          const capital =
-            Array.isArray(country.capital) && country.capital.length > 0
-              ? country.capital.join(", ")
-              : "-";
-          const population = country.population ?? "-";
-          const region = country.region || "-";
-          const languages = country.languages
-            ? Object.values(country.languages).join(", ") || "-"
-            : "-";
-
-          html += `
-            <tr>
-              <td>${name}</td>
-              <td>${capital}</td>
-              <td>${population}</td>
-              <td>${region}</td>
-              <td>${languages}</td>
-            </tr>
-          `;
-        });
-
-        html += `
-            </tbody>
-          </table>
-        `;
-
-        answer.innerHTML = html;
-      })
-      .catch(function (error) {
-        console.error(error);
-        answer.innerHTML = "<p>Błąd połączenia.</p>";
-      });
-  });
-
-  regionSelect.addEventListener("change", function () {
-    const region = regionSelect.value;
-
-    if (!region) {
-      answer.innerHTML = "";
-      return;
-    }
-
-    fetch(`https://restcountries.com/v3.1/region/${encodeURIComponent(region)}`)
-      .then(function (response) {
-        if (!response.ok) {
-          answer.innerHTML = `<p>Błąd HTTP: ${response.status}</p>`;
-          return null;
-        }
-        return response.json();
-      })
-      .then(function (data) {
-        if (!data) return;
-
-        const countries = Array.isArray(data) ? data.slice() : [];
-
-        countries.sort(function (a, b) {
-          const nameA = a.name?.common || "";
-          const nameB = b.name?.common || "";
-          return nameA.localeCompare(nameB);
-        });
-
-        if (countries.length === 0) {
-          answer.innerHTML = "<p>Brak wyników.</p>";
-          return;
-        }
-
-        let html = `
-          <table>
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Capital</th>
-                <th>Population</th>
                 <th>Subregion</th>
               </tr>
             </thead>
             <tbody>
         `;
 
-        countries.forEach(function (country) {
-          const name = country.name?.common || "-";
+        countries.forEach(function (country, index) {
+          const name = country.names?.common || country.name?.common || "-";
           const capital =
-            Array.isArray(country.capital) && country.capital.length > 0
-              ? country.capital.join(", ")
-              : "-";
+            country.capitals?.[0]?.name ||
+            (Array.isArray(country.capital)
+              ? country.capital[0]
+              : country.capital) ||
+            "-";
           const population = country.population ?? "-";
+          const region = country.region || "-";
           const subregion = country.subregion || "-";
 
           html += `
-            <tr>
+            <tr data-index="${index}">
               <td>${name}</td>
               <td>${capital}</td>
               <td>${population}</td>
+              <td>${region}</td>
               <td>${subregion}</td>
             </tr>
           `;
@@ -154,13 +96,32 @@
         html += `
             </tbody>
           </table>
+          <div id="countryDetails"></div>
         `;
 
         answer.innerHTML = html;
-      })
-      .catch(function (error) {
-        console.error(error);
-        answer.innerHTML = "<p>Błąd połączenia.</p>";
+
+        const detailsDiv = document.getElementById("countryDetails");
+        const rows = answer.querySelectorAll("tbody tr");
+
+        rows.forEach(function (row) {
+          row.addEventListener("click", function () {
+            const idx = Number(row.getAttribute("data-index"));
+            const selected = countries[idx];
+            if (!selected) return;
+
+            const officialName =
+              selected.name?.official || selected.names?.official || "-";
+            const flagUrl = selected.flags?.png || "";
+            const currenciesText = getCurrenciesText(selected.currencies);
+
+            detailsDiv.innerHTML = `
+              ${flagUrl ? `<img src="${flagUrl}" alt="Flaga" />` : "<p>-</p>"}
+              <p>Oficjalna nazwa: ${officialName}</p>
+              <p>Waluta: ${currenciesText}</p>
+            `;
+          });
+        });
       });
   });
 })();

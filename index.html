@@ -3,16 +3,31 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width" />
-    <title>repl.it</title>
+    <title>REST Countries v3.1</title>
   </head>
   <body>
     <div>
       <form id="searchForm">
-        Podaj klucz: <input id="key" type="password" required /> Podaj kraj:
-        <input id="cw1" type="text" />
+        Podaj klucz:
+        <input id="key" type="password" />
+        Podaj kraj:
+        <input id="cw1" type="text" required />
         <button type="submit">Szukaj</button>
       </form>
     </div>
+
+    <div>
+      <label for="regionSelect">Wybierz region:</label>
+      <select id="regionSelect">
+        <option value="">-- wybierz --</option>
+        <option value="Africa">Africa</option>
+        <option value="Americas">Americas</option>
+        <option value="Asia">Asia</option>
+        <option value="Europe">Europe</option>
+        <option value="Oceania">Oceania</option>
+      </select>
+    </div>
+
     <div id="answer"></div>
     <script src="script.js"></script>
   </body>
